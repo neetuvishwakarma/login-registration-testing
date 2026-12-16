@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo App – Login & Registration (Application Under Test)</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:Arial,Helvetica,sans-serif;background:#f3f5f9;margin:0;display:flex;justify-content:center;padding:32px 16px}
+  .card{background:#fff;width:100%;max-width:420px;padding:28px;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.1)}
+  h1{font-size:22px;margin:0 0 4px;color:#1f3a5f} p.sub{margin:0 0 20px;color:#667}
+  label{display:block;font-size:14px;margin:14px 0 4px;color:#333}
+  input[type=text],input[type=email],input[type=tel],input[type=password]{width:100%;padding:10px;border:1px solid #bbb;border-radius:6px;font-size:14px}
+  input.invalid{border-color:#c62828}
+  .error{color:#c62828;font-size:12px;min-height:16px;margin-top:3px}
+  .success{color:#2e7d32;font-size:13px;margin-bottom:10px}
+  .pw-wrap{position:relative} .pw-wrap button{position:absolute;right:6px;top:6px;border:0;background:none;color:#1f3a5f;cursor:pointer;font-size:12px}
+  button.primary{width:100%;margin-top:18px;padding:11px;border:0;border-radius:6px;background:#1f3a5f;color:#fff;font-size:15px;cursor:pointer}
+  .links{margin-top:16px;font-size:13px;display:flex;justify-content:space-between}
+  .links a{color:#1f3a5f;cursor:pointer;text-decoration:underline}
+  .terms{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:13px}
+  .hidden{display:none}
+  .note{margin-top:20px;font-size:11px;color:#888;text-align:center}
+</style>
+</head>
+<body>
+<div class="card">
+
+  <!-- LOGIN -->
+  <section id="view-login">
+    <h1>Login</h1><p class="sub">Sign in to your account</p>
+    <div id="login-success" class="success hidden"></div>
+    <label for="login-email">Email</label>
+    <input type="email" id="login-email" placeholder="you@example.com" autocomplete="off">
+    <div class="error" id="err-login-email"></div>
+    <label for="login-password">Password</label>
+    <div class="pw-wrap">
+      <input type="password" id="login-password" placeholder="Enter password" autocomplete="off">
+      <button type="button" id="login-toggle">Show</button>
+    </div>
+    <div class="error" id="err-login-password"></div>
+    <div class="error" id="login-error"></div>
+    <button class="primary" id="login-submit">Login</button>
+    <div class="links"><a id="link-forgot">Forgot password?</a><a id="link-register">Create an account</a></div>
+  </section>
+
+  <!-- REGISTER -->
+  <section id="view-register" class="hidden">
+    <h1>Create Account</h1><p class="sub">Register a new user</p>
+    <label for="reg-name">Full Name</label>
+    <input type="text" id="reg-name" autocomplete="off"><div class="error" id="err-reg-name"></div>
+    <label for="reg-email">Email</label>
+    <input type="email" id="reg-email" autocomplete="off"><div class="error" id="err-reg-email"></div>
+    <label for="reg-phone">Phone Number</label>
+    <input type="tel" id="reg-phone" autocomplete="off"><div class="error" id="err-reg-phone"></div>
+    <label for="reg-password">Password</label>
+    <div class="pw-wrap"><input type="password" id="reg-password" autocomplete="off"><button type="button" id="reg-toggle">Show</button></div>
+    <div class="error" id="err-reg-password"></div>
+    <label for="reg-confirm">Confirm Password</label>
+    <input type="password" id="reg-confirm" autocomplete="off"><div class="error" id="err-reg-confirm"></div>
+    <div class="terms"><input type="checkbox" id="reg-terms"><label for="reg-terms" style="margin:0">I accept the terms and conditions</label></div>
+    <div class="error" id="err-reg-terms"></div>
+    <button class="primary" id="reg-submit">Register</button>
+    <div class="links"><span></span><a id="link-login-from-reg">Back to login</a></div>
+  </section>
+
+  <!-- FORGOT / RESET -->
+  <section id="view-forgot" class="hidden">
+    <h1>Forgot Password</h1><p class="sub">Reset your password</p>
+    <div id="fp-step1">
+      <label for="fp-email">Registered Email</label>
+      <input type="email" id="fp-email" autocomplete="off"><div class="error" id="err-fp-email"></div>
+      <button class="primary" id="fp-submit">Continue</button>
+    </div>
+    <div id="fp-step2" class="hidden">
+      <label for="fp-new">New Password</label>
+      <input type="password" id="fp-new" autocomplete="off"><div class="error" id="err-fp-new"></div>
+      <label for="fp-confirm">Confirm New Password</label>
+      <input type="password" id="fp-confirm" autocomplete="off"><div class="error" id="err-fp-confirm"></div>
+      <button class="primary" id="fp-reset">Reset Password</button>
+    </div>
+    <div class="links"><span></span><a id="link-login-from-fp">Back to login</a></div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="view-dashboard" class="hidden">
+    <h1 id="welcome-msg">Welcome!</h1>
+    <p class="sub">You are logged in.</p>
+    <button class="primary" id="logout-btn">Logout</button>
+  </section>
+
+  <div class="note">Practice application built for software testing purposes only. Data is stored in your browser (localStorage) and never leaves it.</div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var MAX_ATTEMPTS = 3;
+  var PW_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,20}$/;
+  var EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+  var NAME_RULE = /^[A-Za-z ]{2,50}$/;
+  var PHONE_RULE = /^\d{10}$/;
+  var PW_MSG = "Password must be 8–20 characters with uppercase, lowercase, number and special character";
+
+  function getUsers() { try { return JSON.parse(localStorage.getItem("users") || "[]"); } catch (e) { return []; } }
+  function saveUsers(u) { localStorage.setItem("users", JSON.stringify(u)); }
+  function findUser(email) { return getUsers().filter(function (u) { return u.email === email; })[0]; }
+  function setErr(id, msg, inputId) {
+    $(id).textContent = msg || "";
+    if (inputId) { $(inputId).classList.toggle("invalid", !!msg); }
+  }
+  function clearAll() {
+    Array.prototype.forEach.call(document.querySelectorAll(".error"), function (e) { e.textContent = ""; });
+    Array.prototype.forEach.call(document.querySelectorAll("input"), function (i) { i.classList.remove("invalid"); });
+  }
+  function toggle(inputId, btnId) {
+    $(btnId).addEventListener("click", function () {
+      var i = $(inputId), show = i.type === "password";
+      i.type = show ? "text" : "password";
+      $(btnId).textContent = show ? "Hide" : "Show";
+    });
+  }
+
+  /* ---------- routing ---------- */
+  function go(view) { location.hash = view; }
+  function render() {
+    var view = (location.hash || "#login").slice(1);
+    var session = sessionStorage.getItem("session");
+    if (view === "dashboard" && !session) { view = "login"; location.hash = "login"; }
+    ["login", "register", "forgot", "dashboard"].forEach(function (v) {
+      $("view-" + v).classList.toggle("hidden", v !== view);
+    });
+    if (view === "dashboard") {
+      var u = findUser(session);
+      $("welcome-msg").textContent = "Welcome, " + (u ? u.name : "User") + "!";
+    }
+  }
+  window.addEventListener("hashchange", render);
+
+  /* ---------- registration ---------- */
+  $("reg-submit").addEventListener("click", function () {
+    clearAll();
+    var name = $("reg-name").value.trim(), email = $("reg-email").value.trim().toLowerCase(),
+        phone = $("reg-phone").value.trim(), pw = $("reg-password").value, cf = $("reg-confirm").value, ok = true;
+
+    if (!name) { setErr("err-reg-name", "Full name is required", "reg-name"); ok = false; }
+    else if (!NAME_RULE.test(name)) { setErr("err-reg-name", "Name must be 2–50 letters and spaces only", "reg-name"); ok = false; }
+
+    if (!email) { setErr("err-reg-email", "Email is required", "reg-email"); ok = false; }
+    else if (!EMAIL_RULE.test(email)) { setErr("err-reg-email", "Enter a valid email address", "reg-email"); ok = false; }
+    else if (findUser(email)) { setErr("err-reg-email", "This email is already registered", "reg-email"); ok = false; }
+
+    if (!phone) { setErr("err-reg-phone", "Phone number is required", "reg-phone"); ok = false; }
+    else if (!PHONE_RULE.test(phone)) { setErr("err-reg-phone", "Phone number must be exactly 10 digits", "reg-phone"); ok = false; }
+
+    if (!pw) { setErr("err-reg-password", "Password is required", "reg-password"); ok = false; }
+    else if (!PW_RULE.test(pw)) { setErr("err-reg-password", PW_MSG, "reg-password"); ok = false; }
+
+    if (pw !== cf || (!cf && pw)) { setErr("err-reg-confirm", "Passwords do not match", "reg-confirm"); ok = false; }
+
+    if (!$("reg-terms").checked) { setErr("err-reg-terms", "You must accept the terms"); ok = false; }
+    if (!ok) { return; }
+
+    var users = getUsers();
+    users.push({ name: name, email: email, phone: phone, password: pw, failed: 0, locked: false });
+    saveUsers(users);
+    ["reg-name", "reg-email", "reg-phone", "reg-password", "reg-confirm"].forEach(function (i) { $(i).value = ""; });
+    $("reg-terms").checked = false;
+    $("login-success").textContent = "Registration successful! Please log in.";
+    $("login-success").classList.remove("hidden");
+    go("login");
+  });
+
+  /* ---------- login ---------- */
+  $("login-submit").addEventListener("click", function () {
+    clearAll();
+    $("login-success").classList.add("hidden");
+    var email = $("login-email").value.trim().toLowerCase(), pw = $("login-password").value, ok = true;
+    if (!email) { setErr("err-login-email", "Email is required", "login-email"); ok = false; }
+    if (!pw) { setErr("err-login-password", "Password is required", "login-password"); ok = false; }
+    if (!ok) { return; }
+
+    var users = getUsers(), u = users.filter(function (x) { return x.email === email; })[0];
+    if (u && u.locked) {
+      setErr("login-error", "Account locked after 3 failed attempts. Reset your password to unlock."); return;
+    }
+    if (u && u.password === pw) {
+      u.failed = 0; saveUsers(users);
+      sessionStorage.setItem("session", u.email);
+      $("login-email").value = ""; $("login-password").value = "";
+      go("dashboard"); render(); return;
+    }
+    if (u) {
+      u.failed = (u.failed || 0) + 1;
+      if (u.failed >= MAX_ATTEMPTS) {
+        u.locked = true; saveUsers(users);
+        setErr("login-error", "Account locked after 3 failed attempts. Reset your password to unlock."); return;
+      }
+      saveUsers(users);
+    }
+    setErr("login-error", "Invalid email or password");
+  });
+
+  /* ---------- forgot / reset ---------- */
+  var resetEmail = null;
+  $("fp-submit").addEventListener("click", function () {
+    clearAll();
+    var email = $("fp-email").value.trim().toLowerCase();
+    if (!email) { setErr("err-fp-email", "Email is required", "fp-email"); return; }
+    if (!findUser(email)) { setErr("err-fp-email", "No account found with this email", "fp-email"); return; }
+    resetEmail = email;
+    $("fp-step1").classList.add("hidden");
+    $("fp-step2").classList.remove("hidden");
+  });
+  $("fp-reset").addEventListener("click", function () {
+    clearAll();
+    var pw = $("fp-new").value, cf = $("fp-confirm").value, ok = true;
+    if (!pw) { setErr("err-fp-new", "Password is required", "fp-new"); ok = false; }
+    else if (!PW_RULE.test(pw)) { setErr("err-fp-new", PW_MSG, "fp-new"); ok = false; }
+    if (pw !== cf || (!cf && pw)) { setErr("err-fp-confirm", "Passwords do not match", "fp-confirm"); ok = false; }
+    if (!ok) { return; }
+    var users = getUsers();
+    users.forEach(function (u) { if (u.email === resetEmail) { u.password = pw; u.failed = 0; u.locked = false; } });
+    saveUsers(users);
+    $("fp-email").value = ""; $("fp-new").value = ""; $("fp-confirm").value = "";
+    $("fp-step2").classList.add("hidden"); $("fp-step1").classList.remove("hidden");
+    $("login-success").textContent = "Password reset successful. Please log in.";
+    $("login-success").classList.remove("hidden");
+    go("login");
+  });
+
+  /* ---------- logout & navigation ---------- */
+  $("logout-btn").addEventListener("click", function () { sessionStorage.removeItem("session"); go("login"); });
+  $("link-register").addEventListener("click", function () { clearAll(); go("register"); });
+  $("link-forgot").addEventListener("click", function () { clearAll(); go("forgot"); });
+  $("link-login-from-reg").addEventListener("click", function () { clearAll(); go("login"); });
+  $("link-login-from-fp").addEventListener("click", function () { clearAll(); go("login"); });
+  toggle("login-password", "login-toggle");
+  toggle("reg-password", "reg-toggle");
+
+  render();
+})();
+</script>
+</body>
+</html>
