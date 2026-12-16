@@ -4,7 +4,7 @@ A practice software testing project where I planned, designed and executed test 
 
 > **Project type:** Academic / practice project. The application under test is a simple demo app included in this repository, built only so the testing can be repeated by anyone.
 
-**Live demo:** `https://<your-github-username>.github.io/login-registration-testing/` (replace with your username after enabling GitHub Pages)
+**Live demo:** `https://github.com/neetuvishwakarma/login-registration-testing.git` (replace with your username after enabling GitHub Pages)
 
 ## What I tested
 
